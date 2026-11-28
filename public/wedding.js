@@ -411,9 +411,10 @@ const attributeTranslations = ["content", "aria-label", "alt", "placeholder"].fl
     english: element.getAttribute(`data-en-${attribute}`)
   }))
 );
+const rsvpSuccess = "收到你的回执啦，谢谢你！";
 const messages = new Map([
   ["正在寄出…", "Sending your note…"],
-  ["收到你的信啦，谢谢你！", "We got your note. Thank you!"],
+  [rsvpSuccess, "We received your RSVP. Thank you!"],
   ["暂时无法提交。请保留已填写的内容，稍后再试。", "We couldn’t send your RSVP. Your entries are still here. Please try again shortly."],
   ["请检查回执格式。", "Please check the information you entered."],
   ["请输入有效的姓名。", "Please enter your name."],
@@ -436,6 +437,7 @@ const failed = "暂时无法提交。请保留已填写的内容，稍后再试�
 let currentMessage = "";
 function showFeedback(message) {
   currentMessage = message;
+  feedback.classList.toggle("is-success", message === rsvpSuccess);
   feedback.textContent = document.documentElement.lang === "en"
     ? message && (messages.get(message) || messages.get(failed))
     : message;
@@ -508,11 +510,7 @@ form.addEventListener("submit", async event => {
       showFeedback(messages.has(result.error) ? result.error : failed);
       return;
     }
-    form.reset();
-    for (const group of guestGroups) form.elements[group.dataset.count].value = "0";
-    showEmailError(false);
-    updatePartyField();
-    showFeedback("收到你的信啦，谢谢你！");
+    showFeedback(rsvpSuccess);
   } catch {
     showFeedback(failed);
   } finally {

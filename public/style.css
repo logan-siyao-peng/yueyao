@@ -54,6 +54,8 @@ input[type=radio]{accent-color:var(--olive)}
 #child-ages[hidden]{display:none}
 .form-note,#feedback{margin:0;font-size:.9rem}
 .form-note{color:var(--muted)}
+.form-note.rsvp-resubmit-note{font-size:1rem}
+#feedback.is-success{font-size:1.2rem;font-weight:700}
 #feedback:empty{display:none}
 .faq{border-top:1px solid var(--rule)}
 .faq h2{margin-bottom:20px}
