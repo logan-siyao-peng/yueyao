@@ -55,7 +55,15 @@ input[type=radio]{accent-color:var(--olive)}
 .form-note,#feedback{margin:0;font-size:.9rem}
 .form-note{color:var(--muted)}
 .form-note.rsvp-resubmit-note{font-size:1rem}
-#feedback.is-success{font-size:1.2rem;font-weight:700}
+#feedback.is-success{
+  background:var(--rsvp-receipt-background,#e8efdd);
+  color:#253020;
+  border:1px solid rgba(37,48,32,.22);
+  border-radius:12px;
+  padding:14px 18px;
+}
+.rsvp-receipt-title{display:block;font-size:1.2rem;font-weight:700}
+.rsvp-receipt-count{display:block;margin-top:4px;font-size:1rem}
 #feedback:empty{display:none}
 .faq{border-top:1px solid var(--rule)}
 .faq h2{margin-bottom:20px}

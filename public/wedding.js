@@ -434,13 +434,32 @@ const messages = new Map([
   ["暂时无法保存，请稍后重试。", "We couldn’t save your RSVP. Please try again shortly."]
 ]);
 const failed = "暂时无法提交。请保留已填写的内容，稍后再试。";
+const receiptColors = ["#e8efdd", "#e1edf5", "#f6ead3", "#f3e4ec"];
+let receiptColor;
+let successfulSubmissions = 0;
 let currentMessage = "";
 function showFeedback(message) {
   currentMessage = message;
-  feedback.classList.toggle("is-success", message === rsvpSuccess);
-  feedback.textContent = document.documentElement.lang === "en"
+  const isSuccess = message === rsvpSuccess;
+  const isEnglish = document.documentElement.lang === "en";
+  feedback.classList.toggle("is-success", isSuccess);
+  const label = isEnglish
     ? message && (messages.get(message) || messages.get(failed))
     : message;
+  if (!isSuccess) {
+    feedback.textContent = label;
+    return;
+  }
+  const title = document.createElement("strong");
+  title.className = "rsvp-receipt-title";
+  title.textContent = `✓ ${label}`;
+  const count = document.createElement("span");
+  count.className = "rsvp-receipt-count";
+  count.textContent = isEnglish
+    ? `Submission #${successfulSubmissions} on this page was saved.`
+    : `本页第 ${successfulSubmissions} 次提交已保存。`;
+  feedback.style.setProperty("--rsvp-receipt-background", receiptColor);
+  feedback.replaceChildren(title, count);
 }
 
 function applyLanguage(language) {
@@ -510,6 +529,9 @@ form.addEventListener("submit", async event => {
       showFeedback(messages.has(result.error) ? result.error : failed);
       return;
     }
+    successfulSubmissions += 1;
+    const nextColors = receiptColors.filter(color => color !== receiptColor);
+    receiptColor = nextColors[Math.floor(Math.random() * nextColors.length)];
     showFeedback(rsvpSuccess);
   } catch {
     showFeedback(failed);
