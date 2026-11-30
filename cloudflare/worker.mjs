@@ -1,4 +1,3 @@
-import todos from './todo.mjs';
 
 const origins = new Set(['https://yueyao.de', 'https://www.yueyao.de']);
 const probabilities = new Set(['0', '20', '40', '50', '60', '80', '100']);
@@ -63,16 +62,9 @@ function readFields(data) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (path === '/todo' || path === '/tasting') return todos.fetch(request, env);
-    if (path === '/api/todos') {
-      const headers = {'Access-Control-Allow-Origin':'*', 'Cache-Control':'no-store'};
-      if (request.method !== 'GET') return new Response(null, {status:405, headers:{...headers, Allow:'GET'}});
-      try {
-        const {results} = await env.DB.prepare('SELECT title, complete FROM wedding_todos ORDER BY id').all();
-        return Response.json(results.map(({title, complete}) => ({title, complete:Boolean(complete)})), {headers});
-      } catch {
-        return Response.json({error:'暂时无法读取待办。'}, {status:503, headers});
-      }
+    if (path === '/todo' || path === '/tasting') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, {status:405, headers:{Allow:'GET, HEAD'}});
+      return Response.redirect('https://yueyao-questions.loganpeng1992.workers.dev' + path, 302);
     }
     if (path !== '/api/rsvp') return new Response(null, {status:404});
     const origin = request.headers.get('Origin');

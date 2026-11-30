@@ -8,6 +8,7 @@ rsvps.csv
 .wrangler/
 
 /hotels/
+/_planner/
 
 # Private correspondence, RSVP exports and local credentials
 [Gg]mail - *.pdf
