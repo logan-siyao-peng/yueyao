@@ -393,8 +393,16 @@ html[lang=en] .photo-strip .story-context{font-size:clamp(1rem,1.55vw,1.4rem)}
 .activity-map{display:block;width:100%;height:clamp(150px,23vw,205px);margin:0;overflow:hidden}
 .activity-map img{display:block;width:100%;height:100%;object-fit:cover}
 @media(max-width:640px){.activity-with-map{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+  #activities .activity-map{width:min(90%,20rem);height:auto;aspect-ratio:1;justify-self:center}
+}
 
 #activities .activity-heading{font-size:clamp(1.55rem,3vw,2.1rem);margin:.8em 0 .3em}
 #activities h4{margin:.75em 0 .2em}
 #activities .guide-list{margin:.25em 0 .65em}
 #activities .guide-list li{padding-block:.45rem}
+@media(min-width:641px){
+  #activities{width:min(88%,60rem);margin-inline:auto;padding-inline:0}
+  #activities .activity-with-map{grid-template-columns:minmax(0,1fr) minmax(0,39%);gap:clamp(1rem,3vw,2rem)}
+  #activities .activity-map{height:clamp(200px,27vw,250px)}
+}
