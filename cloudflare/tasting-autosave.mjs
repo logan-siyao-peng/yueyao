@@ -2,9 +2,11 @@ export const tastingAutosave = String.raw`
 const pending = new Map();
 
 for (const form of document.querySelectorAll('form[data-autosave]')) {
+  const endpoint = form.getAttribute('action');
   const status = form.querySelector('[data-save-status]');
   const fallback = form.querySelector('[data-save-button]');
   fallback.hidden = true;
+  fallback.textContent = '重试';
 
   let failedField;
   const save = field => {
@@ -15,7 +17,7 @@ for (const form of document.querySelectorAll('form[data-autosave]')) {
     const previous = pending.get(form);
     const task = Promise.resolve(previous).then(async () => {
       try {
-        const response = await fetch(form.action, {
+        const response = await fetch(endpoint, {
           method: 'POST', body, headers: {Accept: 'application/json'}, redirect: 'error'
         });
         if (response.status !== 204) throw new Error('Save failed');
@@ -33,7 +35,11 @@ for (const form of document.querySelectorAll('form[data-autosave]')) {
     pending.set(form, task);
   };
 
-  form.addEventListener('change', event => save(event.target.name));
+  for (const field of form.elements) {
+    if (field.name && !['hidden', 'submit'].includes(field.type)) {
+      field.addEventListener('change', () => save(field.name));
+    }
+  }
   fallback.addEventListener('click', event => {
     event.preventDefault();
     save(failedField);

@@ -51,6 +51,20 @@ const customSchema = 'CREATE TABLE IF NOT EXISTS wedding_tasting_dishes (id TEXT
 const orderSchema = 'CREATE TABLE IF NOT EXISTS wedding_tasting_order (category TEXT PRIMARY KEY, dish_ids TEXT NOT NULL)';
 const translationSchema = 'CREATE TABLE IF NOT EXISTS wedding_tasting_translations (dish TEXT PRIMARY KEY, german TEXT NOT NULL)';
 
+const dishNotesSchema = `CREATE TABLE IF NOT EXISTS wedding_tasting_dish_notes (
+  dish TEXT PRIMARY KEY, special INTEGER, manuel INTEGER, note TEXT
+)`;
+
+// Initial editorial picks for distinctive regional ingredients, preparations, or pairings.
+const specialByDefault = new Set([
+  'soup-1', 'soup-4', 'soup-5', 'starter-3', 'starter-4', 'starter-5',
+  'sorbet-2', 'sorbet-3', 'fish-1', 'meat-2', 'meat-6',
+  'dessert-1', 'dessert-4', 'dessert-5', 'google-2', 'google-3', 'google-5',
+  'snack-1-liptauer', 'snack-1-grammelschmalz', 'snack-1-speck',
+  'snack-4-strudel', 'snack-4-plum-cake', 'snack-5', 'snack-6', 'snack-7',
+]);
+const noteFields = new Set(['special', 'manuel', 'note']);
+
 const preferencesSchema = 'CREATE TABLE IF NOT EXISTS wedding_tasting_preferences (dish TEXT NOT NULL, person TEXT NOT NULL, wants_try INTEGER NOT NULL, PRIMARY KEY (dish, person))';
 
 function menuDishes(custom, html) {
@@ -90,7 +104,7 @@ const answerSchema = 'CREATE TABLE IF NOT EXISTS wedding_tasting_answers (questi
 const restaurantQuestionSchema = 'CREATE TABLE IF NOT EXISTS wedding_tasting_questions (id TEXT PRIMARY KEY, title TEXT NOT NULL, german TEXT NOT NULL)';
 const surchargeSchema = 'CREATE TABLE IF NOT EXISTS wedding_tasting_surcharges (dish TEXT PRIMARY KEY, cents INTEGER)';
 
-function tastingPage(saved, allDishes, orders, selected, answers, customQuestions, surcharges, preferences, html) {
+function tastingPage(saved, allDishes, orders, selected, answers, customQuestions, surcharges, preferences, dishNotes, html) {
   const choices = new Map(saved.map(row => [row.dish, row]));
   for (const [duplicate, canonical] of duplicateDishes) {
     if (!choices.has(canonical) && choices.has(duplicate)) choices.set(canonical, choices.get(duplicate));
@@ -114,24 +128,36 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
       const checklist = `<label><input type="checkbox" name="yao" value="1"${yao ? ' checked' : ''}> 尧想试</label>
         <label><input type="checkbox" name="yue" value="1"${yue ? ' checked' : ''}> 越想试</label>
         ${shared ? '<small>原共同标记：想试菜</small>' : ''}`;
-      return `<form id="${id}" data-autosave method="post" action="/tasting">
-        <input type="hidden" name="dish" value="${id}">
-        <input type="hidden" name="individual" value="1">
+      const details = dishNotes.get(id);
+      const special = details?.special ?? specialByDefault.has(id);
+      return `<article id="${id}" class="dish">
         <div class="dish-name"><span class="rank">${index + 1}</span><div><strong>${dish.name}</strong>
         <span lang="de">${german ? html(german) : '德语待补'}</span>
         <small>${mainType}${source}${dish.review ? ' · ' + html(dish.review) : Object.hasOwn(googleCourses, id) ? ' · ' + html(dish.extra) : ''}</small></div></div>
+        <form data-autosave method="post" action="/tasting">
+        <input type="hidden" name="dish" value="${id}">
+        <input type="hidden" name="individual" value="1">
         <div class="controls rank-actions"><button type="submit" name="action" value="up" formnovalidate${index === 0 ? ' disabled' : ''}>↑ 上移一位</button>
         <button type="submit" name="action" value="down" formnovalidate${index === order.length - 1 ? ' disabled' : ''}>↓ 下移一位</button>
         <button type="submit" name="action" value="top" formnovalidate${index === 0 ? ' disabled' : ''}>置顶</button></div>
         <div class="controls">${checklist}
-        <label>评分 <select name="score"><option value="">未评分</option>${options}</select> / 10</label>
+            <label><input form="notes-${id}" type="checkbox" name="special" value="1"${special ? ' checked' : ''}> 地域特色或少见</label>
+            <label><input form="notes-${id}" type="checkbox" name="manuel" value="1"${details?.manuel ? ' checked' : ''}> Manuel 推荐</label></div>
+        <div class="controls"><label>评分 <select name="score"><option value="">未评分</option>${options}</select> / 10</label>
         <button type="submit" data-save-button>保存评分</button><span role="status" data-save-status>${selected === id ? '已保存' : ''}</span></div>
       </form><form class="surcharge" data-autosave method="post" action="/tasting">
         <input type="hidden" name="action" value="surcharge"><input type="hidden" name="dish" value="${id}">
         <div class="controls"><label>换菜加价 (€)
           <input name="amount" inputmode="decimal" maxlength="12" value="${surcharges.get(id) == null ? '' : (surcharges.get(id) / 100).toFixed(2)}"></label>
           <button type="submit" data-save-button>保存加价</button><span role="status" data-save-status></span></div>
-      </form>`;
+      </form>
+        <form id="notes-${id}" class="dish-notes" data-autosave method="post" action="/tasting">
+          <input type="hidden" name="action" value="dish-notes">
+          <input type="hidden" name="dish" value="${id}">
+          <div class="controls"><label>备注 <input name="note" maxlength="500" value="${html(details?.note ?? '')}"></label>
+          <button type="submit" data-save-button>保存备注和标记</button><span role="status" data-save-status></span></div>
+        </form>
+      </article>`;
     }).join('');
     const previousSnackRatings = snacks.filter(([id]) => snackCourses[id] === group)
       .flatMap(([id, category]) => {
@@ -162,9 +188,10 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
   <style>
   body{font:16px/1.55 system-ui,sans-serif;background:#f9f5ed;color:#262a20;margin:0;padding:24px 16px}main{max-width:46rem;margin:auto}a{color:inherit}summary{font-weight:600;cursor:pointer;padding:.65rem 0}details,form{border-top:1px solid #d6cfbe}form{padding:.8rem 0;scroll-margin:12px}small{display:block;color:#55594b}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin-top:.5rem}button,select{font:inherit;background:#fffdf8;color:inherit;border:1px solid #777963;padding:.35rem}button{cursor:pointer}
   input[name=name],input[name=german]{font:inherit;max-width:100%;box-sizing:border-box;padding:.35rem;border:1px solid #777963;background:#fffdf8}
+  .dish{border-top:1px solid #d6cfbe;padding-top:.8rem;scroll-margin:12px}.dish form{border-top:0}.dish-notes label{display:inline-block;margin-bottom:.3rem}.dish-notes input[name=note]{font:inherit;max-width:100%;padding:.35rem;border:1px solid #777963;background:#fffdf8}
   .dish-name{display:flex;gap:.7rem;align-items:baseline}.rank{color:#536044;font-weight:700;min-width:1.6rem}
   textarea,input[name=amount]{font:inherit;background:#fffdf8;color:inherit;border:1px solid #777963;padding:.35rem;box-sizing:border-box}
-  textarea{display:block;width:100%;margin:.45rem 0}.surcharge{border:0;padding:0 0 .65rem}.surcharge .controls{margin-top:0}.surcharge input{width:5.5rem}
+  textarea{display:block;width:100%;margin:.45rem 0}.surcharge,.dish-notes{border:0;padding:0 0 .65rem}.surcharge .controls,.dish-notes .controls{margin-top:0}.surcharge input{width:5.5rem}
   [lang=de]:not(label){display:block}button{min-height:44px}button:disabled{opacity:.42;cursor:default}
   </style><main><nav><a href="/plan/#menu">餐酒菜单</a> · <a href="/todo">待办</a></nav><h1>婚礼试菜</h1>
   <section id="restaurant-questions"><h2>问餐厅</h2>
@@ -176,7 +203,7 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
   <p>每道菜下方可填餐厅确认的欧元加价。空白表示待确认，0 表示免费替换。
 </p></section>
   <h2>试菜排序</h2>
-  <p>候选来自 2026 年夏季婚宴菜单和 Google 推荐。用 ↑／↓ 或「置顶」调整各类别的顺序，调整后自动保存。选择评分或勾选「尧想试」「越想试」后自动保存。</p>${sections}</main><script src="/tasting-autosave.js" defer></script></html>`;
+  <p>候选来自 2026 年夏季婚宴菜单和 Google 推荐。用 ↑／↓ 或「置顶」调整各类别的顺序，调整后自动保存。选择评分、勾选标记或填写备注后自动保存。地域特色或少见是预先标好的参考，可以修改。</p>${sections}</main><script src="/tasting-autosave.js" defer></script></html>`;
 }
 
 export function addGermanMenuNames(plan, html) {
@@ -205,6 +232,7 @@ export async function serveTasting(request, db, response, html) {
     await db.prepare(restaurantQuestionSchema).run();
     await db.prepare(surchargeSchema).run();
     await db.prepare(preferencesSchema).run();
+    await db.prepare(dishNotesSchema).run();
     if (request.method === 'POST') {
       if (request.headers.get('Origin') !== url.origin) return response('请从试菜网页提交。', 403);
       if (!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')) return response('请从试菜网页提交。', 415);
@@ -278,6 +306,20 @@ export async function serveTasting(request, db, response, html) {
       const score = form.get('score');
       const knownDish = dishes.has(id) || (/^custom-[0-9a-f-]{36}$/.test(id) &&
         await db.prepare('SELECT id FROM wedding_tasting_dishes WHERE id=?').bind(id).first());
+      if (action === 'dish-notes') {
+        const note = form.get('note');
+        const field = form.get('changed');
+        if (!knownDish || typeof note !== 'string' || note.length > 500 || (field !== null && !noteFields.has(field))) {
+          return response('请检查菜品备注。', 400);
+        }
+        const values = {special: Number(form.get('special') === '1'), manuel: Number(form.get('manuel') === '1'), note: note.trim()};
+        const save = key => db.prepare(
+          `INSERT INTO wedding_tasting_dish_notes (dish, ${key}) VALUES (?, ?) ON CONFLICT(dish) DO UPDATE SET ${key}=excluded.${key}`
+        ).bind(id, values[key]);
+        if (field) await save(field).run();
+        else await db.batch([...noteFields].map(save));
+        return autosave ? response(null, 204) : response(null, 303, {Location:`/tasting?saved=${id}#${id}`});
+      }
       if (action === 'surcharge') {
         const raw = form.get('amount');
         const amount = typeof raw === 'string' ? raw.trim() : null;
@@ -306,7 +348,7 @@ export async function serveTasting(request, db, response, html) {
       if (autosave) return response(null, 204);
       return response(null, 303, {Location:`/tasting?saved=${id}#${id}`});
     }
-    const [saved, custom, orders, answers, customQuestions, surcharges, preferences] = await Promise.all([
+    const [saved, custom, orders, answers, customQuestions, surcharges, preferences, dishNotes] = await Promise.all([
       listChoices(db),
       listCustom(db),
       db.prepare('SELECT category, dish_ids FROM wedding_tasting_order').all(),
@@ -314,13 +356,15 @@ export async function serveTasting(request, db, response, html) {
       db.prepare('SELECT id, title, german FROM wedding_tasting_questions ORDER BY rowid').all(),
       db.prepare('SELECT dish, cents FROM wedding_tasting_surcharges').all(),
       db.prepare('SELECT dish, person, wants_try FROM wedding_tasting_preferences').all(),
+      db.prepare('SELECT dish, special, manuel, note FROM wedding_tasting_dish_notes').all(),
     ]);
     return response(tastingPage(saved.results, menuDishes(custom.results, html),
       new Map(orders.results.map(row => [row.category, row.dish_ids])),
       url.searchParams.get('saved') || url.searchParams.get('ranked'),
       new Map(answers.results.map(row => [row.question, row.answer])), customQuestions.results,
       new Map(surcharges.results.map(row => [row.dish, row.cents])),
-      new Map(preferences.results.map(row => [row.dish + ':' + row.person, row.wants_try])), html), 200, {'Content-Type':'text/html; charset=utf-8'});
+      new Map(preferences.results.map(row => [row.dish + ':' + row.person, row.wants_try])),
+      new Map(dishNotes.results.map(row => [row.dish, row])), html), 200, {'Content-Type':'text/html; charset=utf-8'});
   } catch {
     return response('试菜记录暂时无法加载，请稍后重试。', 503);
   }
