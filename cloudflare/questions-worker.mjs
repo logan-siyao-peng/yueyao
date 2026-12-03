@@ -1,7 +1,9 @@
 import plan from '../_planner/index.html';
 import {listQuestions, questionSummary, serveQuestions} from './questions.mjs';
 import {listTodos, serveTodo} from './todo.mjs';
-import {serveTasting} from './tasting.mjs';
+import {addGermanMenuNames, serveTasting} from './tasting.mjs';
+
+import {tastingAutosave} from './tasting-autosave.mjs';
 
 const policy = "default-src 'none'; style-src 'unsafe-inline' https://yueyao.de; img-src 'self'; form-action 'self'; frame-ancestors 'none'";
 
@@ -33,11 +35,15 @@ export default {
       return response('请登录婚礼筹备。', 401, {'WWW-Authenticate':'Basic realm="Yue and Yao Wedding Plan", charset="UTF-8"'});
     }
     const path = url.pathname;
+    if (path === '/tasting-autosave.js' && request.method === 'GET') {
+      return response(tastingAutosave, 200, {'Content-Type':'text/javascript; charset=utf-8'});
+    }
     if (['/questions', '/todo', '/tasting'].includes(path)) {
       if (!['GET', 'POST'].includes(request.method)) return response(null, 405, {Allow:'GET, POST'});
       if (path === '/questions') return serveQuestions(request, env.QUESTIONS_DB, response, html);
       if (path === '/todo') return serveTodo(request, env.QUESTIONS_DB);
-      return serveTasting(request, env.QUESTIONS_DB, response, html);
+      return serveTasting(request, env.QUESTIONS_DB, (body, status, headers) =>
+        response(body, status, {...headers, 'Content-Security-Policy':policy + "; script-src 'self'; connect-src 'self'"}), html);
     }
     if (!['GET', 'HEAD'].includes(request.method)) return response(null, 405, {Allow:'GET, HEAD'});
     if (path === '/' || path === '/plan' || path === '/plan/index.html') return response(null, 302, {Location:'/plan/'});
@@ -54,7 +60,7 @@ export default {
     const summary = questions.status === 'fulfilled'
       ? questionSummary(questions.value, html) || '<p>还没有已保存的问答。</p>'
       : '<p>暂时无法读取问答。</p>';
-    return response(plan.replace('<!-- PLANNER_TODOS -->', () => taskList)
+    return response(addGermanMenuNames(plan, html).replace('<!-- PLANNER_TODOS -->', () => taskList)
       .replace('<!-- PLANNER_QUESTIONS -->', () => summary), 200, {'Content-Type':'text/html; charset=utf-8'});
   },
 };

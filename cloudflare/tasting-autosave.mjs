@@ -1,0 +1,53 @@
+export const tastingAutosave = String.raw`
+const pending = new Map();
+
+for (const form of document.querySelectorAll('form[data-autosave]')) {
+  const status = form.querySelector('[data-save-status]');
+  const fallback = form.querySelector('[data-save-button]');
+  fallback.hidden = true;
+
+  let failedField;
+  const save = field => {
+    const body = new URLSearchParams(new FormData(form));
+    if (field) body.set('changed', field);
+    status.textContent = '正在保存…';
+    fallback.hidden = true;
+    const previous = pending.get(form);
+    const task = Promise.resolve(previous).then(async () => {
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST', body, headers: {Accept: 'application/json'}, redirect: 'error'
+        });
+        if (response.status !== 204) throw new Error('Save failed');
+        if (pending.get(form) !== task) return;
+        status.textContent = '已保存';
+      } catch {
+        if (pending.get(form) !== task) return;
+        failedField = field;
+        status.textContent = '保存失败，请重试';
+        fallback.hidden = false;
+      } finally {
+        if (pending.get(form) === task) pending.delete(form);
+      }
+    });
+    pending.set(form, task);
+  };
+
+  form.addEventListener('change', event => save(event.target.name));
+  fallback.addEventListener('click', event => {
+    event.preventDefault();
+    save(failedField);
+  });
+}
+
+document.addEventListener('submit', event => {
+  if (!pending.size) return;
+  event.preventDefault();
+  const {target: form, submitter} = event;
+  const resume = async () => {
+    while (pending.size) await Promise.all(pending.values());
+    form.requestSubmit(submitter || undefined);
+  };
+  void resume();
+});
+`;
