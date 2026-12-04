@@ -45,6 +45,8 @@ const palettes = [
 ];
 let activeImage;
 let activePhotoKey;
+const messageInterval = 1000;
+const messageDuration = 10000;
 let nextMessageAt = 0;
 const pendingMessages = new Set();
 
@@ -69,6 +71,7 @@ function queueStoryMessages(messages) {
       if (activeImage.closest('li') !== slide || !slide.classList.contains('story-active')) return;
       const bubble = document.createElement('span');
       bubble.className = 'story-preview-bubble';
+      bubble.style.setProperty('--story-message-duration', `${messageDuration}ms`);
       bubble.textContent = message;
       bubble.style.top = `${[2, 34, 66][index % 3]}%`;
       const [ink, paper] = palettes[Math.floor(Math.random() * palettes.length)];
@@ -79,7 +82,7 @@ function queueStoryMessages(messages) {
       overlay.append(bubble);
     }, startAt - now);
     pendingMessages.add(timer);
-    startAt += 1000;
+    startAt += messageInterval;
   });
   nextMessageAt = startAt;
   scheduleNextPhoto();
@@ -214,5 +217,5 @@ const storyPlaybackObserver = new MutationObserver(records => {
 for (const slide of slides) {
   storyPlaybackObserver.observe(slide, {attributes: true, attributeFilter: ['class']});
 }
-window.storyReactionPlaybackRemaining = () => nextMessageAt ? nextMessageAt + 4000 - performance.now() : 0;
+window.storyReactionPlaybackRemaining = () => nextMessageAt ? nextMessageAt - messageInterval + messageDuration - performance.now() : 0;
 renderStoryReactions();

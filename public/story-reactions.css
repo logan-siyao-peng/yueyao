@@ -78,7 +78,7 @@
   font-size: clamp(12px, 2.4cqw, 17px);
   font-weight: 700;
   overflow-wrap: anywhere;
-  animation: story-preview-fly 5s linear both;
+  animation: story-preview-fly var(--story-message-duration) linear both;
 }
 @keyframes story-preview-fly {
   to { transform: translateX(calc(-100cqw - 100%)); }
@@ -87,7 +87,7 @@
   .story-preview-bubble {
     left: auto;
     right: 4%;
-    animation: story-preview-still 5s linear both;
+    animation: story-preview-still var(--story-message-duration) linear both;
   }
   @keyframes story-preview-still { from, to { opacity: 1; } }
 }
