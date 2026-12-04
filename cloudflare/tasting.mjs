@@ -174,7 +174,7 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
     const history = previousSnackRatings.length
       ? `<details><summary>原分组评分</summary><ul>${previousSnackRatings.join('')}</ul></details>`
       : '';
-    return `<details${group === (allDishes.get(selected)?.group || 'soup') ? ' open' : ''}><summary>${name}</summary>
+    return `<section class="tasting-category" aria-labelledby="category-${group}"><h3 id="category-${group}">${name}</h3>
       <form method="post" action="/tasting">
         <input type="hidden" name="category" value="${group}">
         <div class="controls"><label>中文菜名 <input name="name" required maxlength="120"></label>
@@ -183,10 +183,10 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
       </form><div data-decision-group>
         <div data-decided-dishes>${decidedRows.map(row => row.markup).join('')}</div>
         <details data-candidate-dishes${candidatesOpen ? ' open' : ''}${candidateRows.length ? '' : ' hidden'}>
-          <summary${decidedRows.length ? '' : ' hidden'}>展开其他候选菜（<span data-candidate-count>${candidateRows.length}</span>）</summary>
+          <summary>其他候选菜（<span data-candidate-count>${candidateRows.length}</span>）</summary>
           <div>${candidateRows.map(row => row.markup).join('')}</div>
         </details>
-      </div>${history}</details>`;
+      </div>${history}</section>`;
   }).join('');
   const questionEntries = [...Object.entries(restaurantQuestions),
     ...customQuestions.map(({id, title, german}) => [id, [title, german]])];
@@ -201,6 +201,7 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
   <style>
   body{font:16px/1.55 system-ui,sans-serif;background:#f9f5ed;color:#262a20;margin:0;padding:24px 16px}main{max-width:46rem;margin:auto}a{color:inherit}summary{font-weight:600;cursor:pointer;padding:.65rem 0}details,form{border-top:1px solid #d6cfbe}form{padding:.8rem 0;scroll-margin:12px}small{display:block;color:#55594b}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin-top:.5rem}button,select{font:inherit;background:#fffdf8;color:inherit;border:1px solid #777963;padding:.35rem}button{cursor:pointer}
   input[name=name],input[name=german]{font:inherit;max-width:100%;box-sizing:border-box;padding:.35rem;border:1px solid #777963;background:#fffdf8}
+  .tasting-category{border-top:1px solid #d6cfbe;margin-top:1rem}.tasting-category h3{margin:0;padding:.65rem 0}
   .dish{border-top:1px solid #d6cfbe;padding-top:.8rem;scroll-margin:12px}.dish form{border-top:0}.dish-notes label{display:inline-block;margin-bottom:.3rem}.dish-notes input[name=note]{font:inherit;max-width:100%;padding:.35rem;border:1px solid #777963;background:#fffdf8}
   .dish-name{display:flex;gap:.7rem;align-items:baseline}.rank{color:#536044;font-weight:700;min-width:1.6rem}
   textarea,input[name=amount]{font:inherit;background:#fffdf8;color:inherit;border:1px solid #777963;padding:.35rem;box-sizing:border-box}

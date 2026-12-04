@@ -17,7 +17,6 @@ function updateDecisionPlacement(form, decided) {
   target.insertBefore(dish, next || null);
   const summary = remaining.querySelector('summary');
   remaining.hidden = !candidates.childElementCount;
-  summary.hidden = !picks.childElementCount;
   remaining.querySelector('[data-candidate-count]').textContent = candidates.childElementCount;
   if (!picks.childElementCount) remaining.open = true;
   else if (firstDecision) remaining.open = false;
