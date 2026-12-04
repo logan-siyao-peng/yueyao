@@ -15,6 +15,9 @@
 .story-home-preview:hover strong { text-decoration: underline; }
 .story-stage { --story-strip-padding: 3px; }
 .story-interactions { width: min(100%, 560px); margin: 4px auto 0; }
+@media (width > 700px) {
+  .story-interactions { margin-top: 12px; }
+}
 .story-interactions form {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
