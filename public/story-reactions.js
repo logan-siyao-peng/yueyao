@@ -15,7 +15,7 @@ let statusKey = '';
 let playbackPhoto;
 const reactionCopy = {
   loading: ['正在读取互动…', 'Loading reactions…'],
-  unavailable: ['暂时无法连接，点一下重试。', 'Could not connect. Tap to retry.'],
+  unavailable: ['暂时无法连接。', 'Could not connect.'],
   rejected: ['保存失败，请重试。', 'Could not save. Please try again.'],
   sent: ['弹幕已发送。', 'Message sent.'],
 };
@@ -26,6 +26,7 @@ const likeButton = reactionForm.querySelector('button');
 const commentInput = reactionForm.querySelector('input');
 const sendButton = reactionForm.querySelector('button[type="submit"]');
 const status = storyInteractions.querySelector('.story-reaction-status');
+const reactionHint = storyInteractions.querySelector('.story-reaction-hint');
 const retryButton = document.createElement('button');
 retryButton.type = 'button';
 retryButton.className = 'story-reaction-retry';
@@ -114,7 +115,7 @@ function renderStoryReactions() {
   commentInput.placeholder = english ? 'Leave a message on this photo' : '给这张照片留句话';
   commentInput.setAttribute('aria-label', commentInput.placeholder);
   likeButton.disabled = sendButton.disabled = !state || writing || statusKey === 'loading';
-  status.hidden = !statusKey;
+  reactionHint.hidden = Boolean(statusKey);
   status.textContent = reactionCopy[statusKey]?.[Number(english)] || '';
   retryButton.hidden = statusKey !== 'unavailable';
   retryButton.textContent = english ? 'Retry' : '重试';
