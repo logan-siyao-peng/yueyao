@@ -415,7 +415,7 @@ const rsvpSuccess = "收到你的回执啦，谢谢你！";
 const messages = new Map([
   ["正在寄出…", "Sending your note…"],
   [rsvpSuccess, "We received your RSVP. Thank you!"],
-  ["暂时无法提交。请保留已填写的内容，稍后再试。", "We couldn’t send your RSVP. Your entries are still here. Please try again shortly."],
+  ["未能确认提交成功，已填写的内容仍在。请重试。", "We couldn’t confirm your RSVP was saved. Your entries are still here. Please try again."],
   ["请检查回执格式。", "Please check the information you entered."],
   ["请输入有效的姓名。", "Please enter your name."],
   ["请输入有效的电子邮箱。", "Please enter a valid email address."],
@@ -433,7 +433,7 @@ const messages = new Map([
   ["无法读取回执，请检查后重试。", "We couldn’t read your RSVP. Please check your entries and try again."],
   ["暂时无法保存，请稍后重试。", "We couldn’t save your RSVP. Please try again shortly."]
 ]);
-const failed = "暂时无法提交。请保留已填写的内容，稍后再试。";
+const failed = "未能确认提交成功，已填写的内容仍在。请重试。";
 const receiptColors = ["#e8efdd", "#e1edf5", "#f6ead3", "#f3e4ec"];
 let receiptColor;
 let successfulSubmissions = 0;
@@ -443,11 +443,20 @@ function showFeedback(message) {
   const isSuccess = message === rsvpSuccess;
   const isEnglish = document.documentElement.lang === "en";
   feedback.classList.toggle("is-success", isSuccess);
+  feedback.classList.toggle("is-error", Boolean(message) && !isSuccess && message !== "正在寄出…");
   const label = isEnglish
     ? message && (messages.get(message) || messages.get(failed))
     : message;
   if (!isSuccess) {
     feedback.textContent = label;
+    if (publicSites.has(location.origin) && (message === failed || message === "暂时无法保存，请稍后重试。")) {
+      const backup = document.createElement("a");
+      backup.href = "https://rsvp.yueyao.de/#rsvp";
+      backup.target = "_blank";
+      backup.rel = "noopener";
+      backup.textContent = isEnglish ? "Open standalone RSVP ↗" : "打开独立问卷 ↗";
+      feedback.append(" ", backup);
+    }
     return;
   }
   const title = document.createElement("strong");
@@ -518,14 +527,17 @@ form.addEventListener("submit", async event => {
   }
   submit.disabled = true;
   showFeedback("正在寄出…");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(rsvpEndpoint, {
       method: "POST",
+      signal: controller.signal,
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify(Object.fromEntries(new FormData(form)))
     });
     const result = await response.json();
-    if (!response.ok) {
+    if (!response.ok || result.received !== true) {
       showFeedback(messages.has(result.error) ? result.error : failed);
       return;
     }
@@ -536,6 +548,7 @@ form.addEventListener("submit", async event => {
   } catch {
     showFeedback(failed);
   } finally {
+    clearTimeout(timeout);
     submit.disabled = false;
   }
 });

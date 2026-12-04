@@ -64,6 +64,7 @@ input[type=radio]{accent-color:var(--olive)}
 }
 .rsvp-receipt-title{display:block;font-size:1.2rem;font-weight:700}
 .rsvp-receipt-count{display:block;margin-top:4px;font-size:1rem}
+#feedback.is-error{padding:.75rem;border:1px solid #a55040;background:#f8eae5;color:#742d21}
 #feedback:empty{display:none}
 .faq{border-top:1px solid var(--rule)}
 .faq h2{margin-bottom:20px}
