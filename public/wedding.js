@@ -280,7 +280,7 @@ document.addEventListener("visibilitychange", scheduleNextPhoto);
 const form = document.querySelector("#reply");
 const publicSites = new Set(["https://yueyao.de", "https://www.yueyao.de"]);
 const rsvpEndpoint = publicSites.has(location.origin)
-  ? "https://yueyao-rsvp.loganpeng1992.workers.dev/api/rsvp"
+  ? "https://rsvp.yueyao.de/api/rsvp"
   : form.action;
 const rsvpUnavailable = document.querySelector("#rsvp-unavailable");
 const submit = form.querySelector("button[type=submit]");
@@ -667,6 +667,7 @@ function scrollToSiteSection() {
   }
 }
 
+document.querySelector("#leaflet-script")?.addEventListener("load", showWeddingMap);
 showSitePage();
 if (location.hash === "#recommended-stays") scrollToSiteSection();
 window.addEventListener("pageshow", event => {
