@@ -136,17 +136,17 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
         <div class="dish-name"><span class="rank">${index + 1}</span><div><strong>${dish.name}</strong>
         <span lang="de">${german ? html(german) : '德语待补'}</span>
         <small>${mainType}${source}${dish.review ? ' · ' + html(dish.review) : Object.hasOwn(googleCourses, id) ? ' · ' + html(dish.extra) : ''}</small></div></div>
-        <form data-autosave method="post" action="/tasting">
+        <form class="dish-rating" data-autosave method="post" action="/tasting">
         <input type="hidden" name="dish" value="${id}">
         <input type="hidden" name="individual" value="1">
         <input type="hidden" name="decision-control" value="1">
         <div class="controls rank-actions"><button type="submit" name="action" value="up" formnovalidate${index === 0 ? ' disabled' : ''}>↑ 上移一位</button>
         <button type="submit" name="action" value="down" formnovalidate${index === order.length - 1 ? ' disabled' : ''}>↓ 下移一位</button>
         <button type="submit" name="action" value="top" formnovalidate${index === 0 ? ' disabled' : ''}>置顶</button></div>
-        <div class="controls">${checklist}
+        <div class="controls dish-checklist">${checklist}
             <label><input form="notes-${id}" type="checkbox" name="special" value="1"${special ? ' checked' : ''}> 地域特色或少见</label>
             <label><input form="notes-${id}" type="checkbox" name="manuel" value="1"${details?.manuel ? ' checked' : ''}> Manuel 推荐</label></div>
-        <div class="controls"><label>评分 <select name="score"><option value="">未评分</option>${options}</select> / 10</label>
+        <div class="controls dish-score"><label>评分 <select name="score"><option value="">未评分</option>${options}</select> / 10</label>
         <button type="submit" data-save-button>保存评分</button><span role="status" data-save-status>${selected === id ? '已保存' : ''}</span></div>
       </form><form class="surcharge" data-autosave method="post" action="/tasting">
         <input type="hidden" name="action" value="surcharge"><input type="hidden" name="dish" value="${id}">
@@ -175,16 +175,17 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
       ? `<details><summary>原分组评分</summary><ul>${previousSnackRatings.join('')}</ul></details>`
       : '';
     return `<section class="tasting-category" aria-labelledby="category-${group}"><h3 id="category-${group}">${name}</h3>
-      <form method="post" action="/tasting">
-        <input type="hidden" name="category" value="${group}">
-        <div class="controls"><label>中文菜名 <input name="name" required maxlength="120"></label>
-        <label lang="de">德语菜名 <input name="german" maxlength="240"></label>
-        <button type="submit" name="action" value="add">添加菜品</button></div>
-      </form><div data-decision-group>
+      <div data-decision-group>
         <div data-decided-dishes>${decidedRows.map(row => row.markup).join('')}</div>
-        <details data-candidate-dishes${candidatesOpen ? ' open' : ''}${candidateRows.length ? '' : ' hidden'}>
+        <details data-candidate-dishes${candidatesOpen ? ' open' : ''}>
           <summary>其他候选菜（<span data-candidate-count>${candidateRows.length}</span>）</summary>
-          <div>${candidateRows.map(row => row.markup).join('')}</div>
+          <form method="post" action="/tasting">
+            <input type="hidden" name="category" value="${group}">
+            <div class="controls"><label>中文菜名 <input name="name" required maxlength="120"></label>
+            <label lang="de">德语菜名 <input name="german" maxlength="240"></label>
+            <button type="submit" name="action" value="add">添加菜品</button></div>
+          </form>
+          <div data-candidate-list>${candidateRows.map(row => row.markup).join('')}</div>
         </details>
       </div>${history}</section>`;
   }).join('');
@@ -202,10 +203,14 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
   body{font:16px/1.55 system-ui,sans-serif;background:#f9f5ed;color:#262a20;margin:0;padding:24px 16px}main{max-width:46rem;margin:auto}a{color:inherit}summary{font-weight:600;cursor:pointer;padding:.65rem 0}details,form{border-top:1px solid #d6cfbe}form{padding:.8rem 0;scroll-margin:12px}small{display:block;color:#55594b}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin-top:.5rem}button,select{font:inherit;background:#fffdf8;color:inherit;border:1px solid #777963;padding:.35rem}button{cursor:pointer}
   input[name=name],input[name=german]{font:inherit;max-width:100%;box-sizing:border-box;padding:.35rem;border:1px solid #777963;background:#fffdf8}
   .tasting-category{border-top:1px solid #d6cfbe;margin-top:1rem}.tasting-category h3{margin:0;padding:.65rem 0}
-  .dish{border-top:1px solid #d6cfbe;padding-top:.8rem;scroll-margin:12px}.dish form{border-top:0}.dish-notes label{display:inline-block;margin-bottom:.3rem}.dish-notes input[name=note]{font:inherit;max-width:100%;padding:.35rem;border:1px solid #777963;background:#fffdf8}
+  .dish{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:.45rem .8rem;border-top:1px solid #d6cfbe;padding:.65rem 0;scroll-margin:12px}
+  .dish form{border:0;padding:0}.dish-rating{display:contents}
+  .dish-name,.rank-actions,.dish-checklist,.dish-notes{grid-column:1/-1}
+  .dish .controls{margin-top:0}.dish-score label,.surcharge label{white-space:nowrap}.dish-notes input[name=note]{font:inherit;max-width:100%;padding:.35rem;border:1px solid #777963;background:#fffdf8}
   .dish-name{display:flex;gap:.7rem;align-items:baseline}.rank{color:#536044;font-weight:700;min-width:1.6rem}
   textarea,input[name=amount]{font:inherit;background:#fffdf8;color:inherit;border:1px solid #777963;padding:.35rem;box-sizing:border-box}
-  textarea{display:block;width:100%;margin:.45rem 0}.surcharge,.dish-notes{border:0;padding:0 0 .65rem}.surcharge .controls,.dish-notes .controls{margin-top:0}.surcharge input{width:5.5rem}
+  textarea{display:block;width:100%;margin:.45rem 0}.surcharge input{width:5rem}
+  @media(max-width:360px){.dish{column-gap:.45rem}.surcharge input{width:3.75rem}}
   [lang=de]:not(label){display:block}button{min-height:44px}button:disabled{opacity:.42;cursor:default}
   </style><main><nav><a href="/plan/#menu">餐酒菜单</a> · <a href="/todo">待办</a></nav><h1>婚礼试菜</h1>
   <section id="restaurant-questions"><h2>问餐厅</h2>

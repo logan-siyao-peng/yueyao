@@ -6,7 +6,7 @@ function updateDecisionPlacement(form, decided) {
   const group = dish.closest('[data-decision-group]');
   const picks = group.querySelector('[data-decided-dishes]');
   const remaining = group.querySelector('[data-candidate-dishes]');
-  const candidates = remaining.querySelector('div');
+  const candidates = remaining.querySelector('[data-candidate-list]');
   const target = decided ? picks : candidates;
   if (dish.parentElement === target) return;
 
@@ -16,7 +16,6 @@ function updateDecisionPlacement(form, decided) {
   const focused = dish.contains(document.activeElement) ? document.activeElement : null;
   target.insertBefore(dish, next || null);
   const summary = remaining.querySelector('summary');
-  remaining.hidden = !candidates.childElementCount;
   remaining.querySelector('[data-candidate-count]').textContent = candidates.childElementCount;
   if (!picks.childElementCount) remaining.open = true;
   else if (firstDecision) remaining.open = false;
