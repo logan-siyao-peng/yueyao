@@ -1,6 +1,31 @@
 export const tastingAutosave = String.raw`
 const pending = new Map();
 
+function updateDecisionPlacement(form, decided) {
+  const dish = form.closest('.dish');
+  const group = dish.closest('[data-decision-group]');
+  const picks = group.querySelector('[data-decided-dishes]');
+  const remaining = group.querySelector('[data-candidate-dishes]');
+  const candidates = remaining.querySelector('div');
+  const target = decided ? picks : candidates;
+  if (dish.parentElement === target) return;
+
+  const firstDecision = !picks.childElementCount;
+  const next = Array.from(target.children).find(row =>
+    Number(row.dataset.menuOrder) > Number(dish.dataset.menuOrder));
+  const focused = dish.contains(document.activeElement) ? document.activeElement : null;
+  target.insertBefore(dish, next || null);
+  const summary = remaining.querySelector('summary');
+  remaining.hidden = !candidates.childElementCount;
+  summary.hidden = !picks.childElementCount;
+  remaining.querySelector('[data-candidate-count]').textContent = candidates.childElementCount;
+  if (!picks.childElementCount) remaining.open = true;
+  else if (firstDecision) remaining.open = false;
+
+  if (focused && (decided || remaining.open)) focused.focus({preventScroll: true});
+  else if (focused) summary.focus({preventScroll: true});
+}
+
 for (const form of document.querySelectorAll('form[data-autosave]')) {
   const endpoint = form.getAttribute('action');
   const status = form.querySelector('[data-save-status]');
@@ -21,6 +46,9 @@ for (const form of document.querySelectorAll('form[data-autosave]')) {
           method: 'POST', body, headers: {Accept: 'application/json'}, redirect: 'error'
         });
         if (response.status !== 204) throw new Error('Save failed');
+        if (field === 'decided' || (!field && body.has('decision-control'))) {
+          updateDecisionPlacement(form, body.get('decided') === '1');
+        }
         if (pending.get(form) !== task) return;
         status.textContent = '已保存';
       } catch {

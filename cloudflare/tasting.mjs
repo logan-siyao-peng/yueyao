@@ -125,18 +125,21 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
       const yao = preferences.get(id + ':yao');
       const yue = preferences.get(id + ':yue');
       const shared = yao === undefined && yue === undefined && choice?.wants_try === 1;
-      const checklist = `<label><input type="checkbox" name="yao" value="1"${yao ? ' checked' : ''}> 尧想试</label>
+      const decided = preferences.get(id + ':decided');
+      const checklist = `<label><input type="checkbox" name="decided" value="1"${decided ? ' checked' : ''}> 已决定食材</label>
+        <label><input type="checkbox" name="yao" value="1"${yao ? ' checked' : ''}> 尧想试</label>
         <label><input type="checkbox" name="yue" value="1"${yue ? ' checked' : ''}> 越想试</label>
         ${shared ? '<small>原共同标记：想试菜</small>' : ''}`;
       const details = dishNotes.get(id);
       const special = details?.special ?? specialByDefault.has(id);
-      return `<article id="${id}" class="dish">
+      const markup = `<article id="${id}" class="dish" data-menu-order="${index}">
         <div class="dish-name"><span class="rank">${index + 1}</span><div><strong>${dish.name}</strong>
         <span lang="de">${german ? html(german) : '德语待补'}</span>
         <small>${mainType}${source}${dish.review ? ' · ' + html(dish.review) : Object.hasOwn(googleCourses, id) ? ' · ' + html(dish.extra) : ''}</small></div></div>
         <form data-autosave method="post" action="/tasting">
         <input type="hidden" name="dish" value="${id}">
         <input type="hidden" name="individual" value="1">
+        <input type="hidden" name="decision-control" value="1">
         <div class="controls rank-actions"><button type="submit" name="action" value="up" formnovalidate${index === 0 ? ' disabled' : ''}>↑ 上移一位</button>
         <button type="submit" name="action" value="down" formnovalidate${index === order.length - 1 ? ' disabled' : ''}>↓ 下移一位</button>
         <button type="submit" name="action" value="top" formnovalidate${index === 0 ? ' disabled' : ''}>置顶</button></div>
@@ -158,7 +161,11 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
           <button type="submit" data-save-button>保存备注和标记</button><span role="status" data-save-status></span></div>
         </form>
       </article>`;
-    }).join('');
+      return {id, decided, markup};
+    });
+    const decidedRows = rows.filter(row => row.decided);
+    const candidateRows = rows.filter(row => !row.decided);
+    const candidatesOpen = !decidedRows.length || candidateRows.some(row => row.id === selected);
     const previousSnackRatings = snacks.filter(([id]) => snackCourses[id] === group)
       .flatMap(([id, category]) => {
       const choice = choices.get(id);
@@ -173,7 +180,13 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
         <div class="controls"><label>中文菜名 <input name="name" required maxlength="120"></label>
         <label lang="de">德语菜名 <input name="german" maxlength="240"></label>
         <button type="submit" name="action" value="add">添加菜品</button></div>
-      </form>${rows}${history}</details>`;
+      </form><div data-decision-group>
+        <div data-decided-dishes>${decidedRows.map(row => row.markup).join('')}</div>
+        <details data-candidate-dishes${candidatesOpen ? ' open' : ''}${candidateRows.length ? '' : ' hidden'}>
+          <summary${decidedRows.length ? '' : ' hidden'}>展开其他候选菜（<span data-candidate-count>${candidateRows.length}</span>）</summary>
+          <div>${candidateRows.map(row => row.markup).join('')}</div>
+        </details>
+      </div>${history}</details>`;
   }).join('');
   const questionEntries = [...Object.entries(restaurantQuestions),
     ...customQuestions.map(({id, title, german}) => [id, [title, german]])];
@@ -203,7 +216,7 @@ function tastingPage(saved, allDishes, orders, selected, answers, customQuestion
   <p>每道菜下方可填餐厅确认的欧元加价。空白表示待确认，0 表示免费替换。
 </p></section>
   <h2>试菜排序</h2>
-  <p>候选来自 2026 年夏季婚宴菜单和 Google 推荐。用 ↑／↓ 或「置顶」调整各类别的顺序，调整后自动保存。选择评分、勾选标记或填写备注后自动保存。地域特色或少见是预先标好的参考，可以修改。</p>${sections}</main><script src="/tasting-autosave.js" defer></script></html>`;
+  <p>候选来自 2026 年夏季婚宴菜单和 Google 推荐。用 ↑／↓ 或「置顶」调整各类别的顺序，调整后自动保存。选择评分、勾选标记或填写备注后自动保存。勾选「已决定食材」后，该菜会优先显示，其余候选菜可以展开查看。地域特色或少见是预先标好的参考，可以修改。</p>${sections}</main><script src="/tasting-autosave.js" defer></script></html>`;
 }
 
 export function addGermanMenuNames(plan, html) {
@@ -339,9 +352,13 @@ export async function serveTasting(request, db, response, html) {
       const saveScore = db.prepare(
         'INSERT INTO wedding_tasting (dish, wants_try, score) VALUES (?, 0, ?) ON CONFLICT(dish) DO UPDATE SET score=excluded.score'
       ).bind(id, score ? Number(score) : null);
-      if (field === 'yao' || field === 'yue') await savePreference(field).run();
+      if (field === 'yao' || field === 'yue' || field === 'decided') await savePreference(field).run();
       else if (field === 'score') await saveScore.run();
-      else if (form.get('individual') === '1') await db.batch([saveScore, savePreference('yao'), savePreference('yue')]);
+      else if (form.get('individual') === '1') {
+        const statements = [saveScore, savePreference('yao'), savePreference('yue')];
+        if (form.get('decision-control') === '1') statements.push(savePreference('decided'));
+        await db.batch(statements);
+      }
       else await db.prepare(
         'INSERT INTO wedding_tasting (dish, wants_try, score) VALUES (?, ?, ?) ON CONFLICT(dish) DO UPDATE SET wants_try=excluded.wants_try, score=excluded.score'
       ).bind(id, Number(form.get('try') === '1'), score ? Number(score) : null).run();
