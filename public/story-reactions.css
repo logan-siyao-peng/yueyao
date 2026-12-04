@@ -79,3 +79,6 @@
   }
   @keyframes story-preview-still { from, to { opacity: 1; } }
 }
+.story-interactions [hidden] { display: none; }
+.story-interactions button:disabled { opacity: .55; cursor: default; }
+.story-interactions .story-reaction-retry { height: auto; margin-top: 4px; padding: 4px 10px; }

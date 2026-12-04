@@ -15,7 +15,16 @@
       "binding": "QUESTIONS_DB",
       "database_name": "yueyao-questions",
       "database_id": "916470de-81a0-42a4-8bcc-68d30b27a69c"
+    },
+    {
+      "binding": "STORY_DB",
+      "database_name": "yueyao-story",
+      "database_id": "ade896cd-041a-4b59-aedb-c100badc5f58",
+      "migrations_dir": "story-migrations"
     }
+  ],
+  "ratelimits": [
+    {"name": "STORY_WRITES", "namespace_id": "71", "simple": {"limit": 35, "period": 60}}
   ],
   "rules": [{"type": "Text", "globs": ["**/*.html"], "fallthrough": true}]
 }

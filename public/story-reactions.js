@@ -1,13 +1,36 @@
-const storyReactionKey = 'yueyao-story-reactions-v1';
-let storyReactions = {};
+const reactionEndpoint = 'https://yueyao-questions.loganpeng1992.workers.dev/api/story';
+const visitorKey = 'yueyao-story-visitor';
+let storyVisitor = crypto.randomUUID();
 try {
-  storyReactions = JSON.parse(localStorage.getItem(storyReactionKey)) || {};
+  const saved = localStorage.getItem(visitorKey);
+  if (saved && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(saved)) storyVisitor = saved;
+  else localStorage.setItem(visitorKey, storyVisitor);
 } catch {}
+
+const storyReactions = new Map();
+let readRequest;
+let writing = false;
+let retryMessage;
+let statusKey = '';
+let playbackPhoto;
+const reactionCopy = {
+  loading: ['正在读取互动…', 'Loading reactions…'],
+  unavailable: ['暂时无法连接，点一下重试。', 'Could not connect. Tap to retry.'],
+  rejected: ['保存失败，请重试。', 'Could not save. Please try again.'],
+  sent: ['弹幕已发送。', 'Message sent.'],
+};
 
 const storyInteractions = document.querySelector('.story-interactions');
 const reactionForm = storyInteractions.querySelector('form');
 const likeButton = reactionForm.querySelector('button');
 const commentInput = reactionForm.querySelector('input');
+const sendButton = reactionForm.querySelector('button[type="submit"]');
+const status = storyInteractions.querySelector('.story-reaction-status');
+const retryButton = document.createElement('button');
+retryButton.type = 'button';
+retryButton.className = 'story-reaction-retry';
+retryButton.hidden = true;
+status.after(retryButton);
 const overlay = document.createElement('div');
 overlay.className = 'story-preview-overlay';
 overlay.setAttribute('aria-live', 'polite');
@@ -70,44 +93,110 @@ const figureSizeObserver = new ResizeObserver(() => {
 
 function renderStoryReactions() {
   const image = slides[currentSlide()].querySelector('.story-image');
-  const key = image.querySelector('img').getAttribute('src');
+  const key = image.querySelector('img').getAttribute('src').split('/').at(-1);
   if (key !== activePhotoKey) {
     clearStoryMessages();
     activeImage = image;
+    activePhotoKey = key;
+    playbackPhoto = undefined;
+    commentInput.value = '';
+    retryMessage = undefined;
+    statusKey = '';
     figureSizeObserver.disconnect();
     figureSizeObserver.observe(activeImage.closest('figure'));
-    activePhotoKey = key;
-    commentInput.value = '';
+    void loadStoryReactions(key);
   }
-  const state = storyReactions[key] || {};
+  const state = storyReactions.get(key);
   const english = document.documentElement.lang === 'en';
-  likeButton.setAttribute('aria-pressed', String(Boolean(state.liked)));
-  likeButton.textContent = `${state.liked ? '♥' : '♡'} ${state.liked ? 1 : 0}`;
-  likeButton.setAttribute('aria-label', state.liked ? (english ? 'Unlike' : '取消点赞') : (english ? 'Like' : '点赞'));
+  likeButton.setAttribute('aria-pressed', String(Boolean(state?.liked)));
+  likeButton.textContent = `${state?.liked ? '♥' : '♡'} ${state?.count ?? '–'}`;
+  likeButton.setAttribute('aria-label', state?.liked ? (english ? 'Unlike' : '取消点赞') : (english ? 'Like' : '点赞'));
   commentInput.placeholder = english ? 'Leave a message on this photo' : '给这张照片留句话';
   commentInput.setAttribute('aria-label', commentInput.placeholder);
-
+  likeButton.disabled = sendButton.disabled = !state || writing || statusKey === 'loading';
+  status.hidden = !statusKey;
+  status.textContent = reactionCopy[statusKey]?.[Number(english)] || '';
+  retryButton.hidden = statusKey !== 'unavailable';
+  retryButton.textContent = english ? 'Retry' : '重试';
 }
 
-function saveStoryReaction(change) {
+function playSavedMessages() {
+  const state = storyReactions.get(activePhotoKey);
+  if (!state || statusKey === 'loading' || playbackPhoto === activePhotoKey || !activeImage.closest('li').classList.contains('story-active')) return;
+  playbackPhoto = activePhotoKey;
+  queueStoryMessages(state.messages.map(item => item.message));
+}
+
+async function fetchStoryReaction(photo, payload, signal) {
+  const url = new URL(reactionEndpoint);
+  url.search = new URLSearchParams({photo, visitor: storyVisitor});
+  const response = await fetch(url, payload ? {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(10000),
+  } : {signal});
+  if (!response.ok) throw new Error('Reaction request failed');
+  return response.json();
+}
+
+async function loadStoryReactions(photo) {
+  readRequest?.abort();
+  const controller = new AbortController();
+  readRequest = controller;
+  statusKey = 'loading';
+  try {
+    const state = await fetchStoryReaction(photo, null, AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]));
+    if (readRequest !== controller || activePhotoKey !== photo) return;
+    storyReactions.set(photo, state);
+    statusKey = '';
+    playSavedMessages();
+  } catch {
+    if (readRequest !== controller || activePhotoKey !== photo) return;
+    storyReactions.delete(photo);
+    statusKey = 'unavailable';
+  }
   renderStoryReactions();
-  const state = storyReactions[activePhotoKey] ||= {liked: false, comments: []};
-  change(state);
-  try { localStorage.setItem(storyReactionKey, JSON.stringify(storyReactions)); } catch {}
+}
+
+async function saveStoryReaction(payload) {
+  if (writing) return;
+  const photo = activePhotoKey;
+  writing = true;
+  statusKey = '';
+  renderStoryReactions();
+  try {
+    const state = await fetchStoryReaction(photo, payload);
+    storyReactions.set(photo, state);
+    if (activePhotoKey !== photo) return;
+    if (payload.message) {
+      if (commentInput.value.trim() === payload.message) commentInput.value = '';
+      retryMessage = undefined;
+      statusKey = 'sent';
+      queueStoryMessages([payload.message]);
+    }
+  } catch {
+    if (activePhotoKey === photo) statusKey = 'rejected';
+  } finally {
+    writing = false;
+    renderStoryReactions();
+    if (photo !== activePhotoKey && !storyReactions.has(activePhotoKey)) void loadStoryReactions(activePhotoKey);
+  }
 }
 
 reactionForm.addEventListener('focusin', () => setPlayback(false));
 likeButton.addEventListener('click', () => {
-  saveStoryReaction(state => { state.liked = !state.liked; });
-  renderStoryReactions();
+  const state = storyReactions.get(activePhotoKey);
+  if (state) void saveStoryReaction({liked: !state.liked});
 });
 reactionForm.addEventListener('submit', event => {
   event.preventDefault();
   const message = commentInput.value.trim();
-  if (!message) return;
-  saveStoryReaction(state => { state.comments = [...state.comments.slice(-19), message]; });
-  commentInput.value = '';
-  queueStoryMessages([message]);
+  if (!message || writing || !storyReactions.has(activePhotoKey)) return;
+  if (retryMessage?.message !== message) retryMessage = {message, id: crypto.randomUUID()};
+  void saveStoryReaction(retryMessage);
+});
+retryButton.addEventListener('click', () => {
+  void loadStoryReactions(activePhotoKey);
+  renderStoryReactions();
 });
 strip.addEventListener('scroll', () => renderStoryReactions(), {passive: true});
 new MutationObserver(() => renderStoryReactions()).observe(document.documentElement, {
@@ -118,14 +207,11 @@ const storyPlaybackObserver = new MutationObserver(records => {
   const slide = activeImage.closest('li');
   if (!records.some(record => record.target === slide)) return;
   clearStoryMessages();
-  queueStoryMessages(storyReactions[activePhotoKey]?.comments || []);
+  playbackPhoto = undefined;
+  playSavedMessages();
 });
 for (const slide of slides) {
   storyPlaybackObserver.observe(slide, {attributes: true, attributeFilter: ['class']});
 }
-renderStoryReactions();
-if (activeImage.closest('li').classList.contains('story-active')) {
-  queueStoryMessages(storyReactions[activePhotoKey]?.comments || []);
-}
-
 window.storyReactionPlaybackRemaining = () => nextMessageAt ? nextMessageAt + 4000 - performance.now() : 0;
+renderStoryReactions();

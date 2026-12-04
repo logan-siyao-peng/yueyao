@@ -3,6 +3,7 @@ import {listQuestions, questionSummary, serveQuestions} from './questions.mjs';
 import {listTodos, serveTodo} from './todo.mjs';
 import {addGermanMenuNames, serveTasting} from './tasting.mjs';
 
+import {storyAdmin, storyApi} from './story.mjs';
 import {tastingAutosave} from './tasting-autosave.mjs';
 
 const policy = "default-src 'none'; style-src 'unsafe-inline' https://yueyao.de; img-src 'self'; form-action 'self'; frame-ancestors 'none'";
@@ -27,6 +28,7 @@ async function equal(left, right) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/story') return storyApi(request, env);
     if (!env.QUESTIONS_LOGIN_SECRET) return response('婚礼筹备尚未配置。', 503);
     const header = request.headers.get('Authorization') || '';
     let credentials = '';
@@ -35,6 +37,11 @@ export default {
       return response('请登录婚礼筹备。', 401, {'WWW-Authenticate':'Basic realm="Yue and Yao Wedding Plan", charset="UTF-8"'});
     }
     const path = url.pathname;
+    if (path === '/story-messages') {
+      return storyAdmin(request, env.STORY_DB, (body, status, headers) =>
+        response(body, status, {...headers, 'Content-Security-Policy':policy.replace("img-src 'self'", "img-src 'self' https://yueyao.de")}),
+      html);
+    }
     if (path === '/tasting-autosave.js' && request.method === 'GET') {
       return response(tastingAutosave, 200, {'Content-Type':'text/javascript; charset=utf-8'});
     }
@@ -61,6 +68,7 @@ export default {
       ? questionSummary(questions.value, html) || '<p>还没有已保存的问答。</p>'
       : '<p>暂时无法读取问答。</p>';
     return response(addGermanMenuNames(plan, html).replace('<!-- PLANNER_TODOS -->', () => taskList)
-      .replace('<!-- PLANNER_QUESTIONS -->', () => summary), 200, {'Content-Type':'text/html; charset=utf-8'});
+      .replace('<!-- PLANNER_QUESTIONS -->', () => summary)
+      .replace('<a href="#visit-notes">探访问答</a>', '<a href="#visit-notes">探访问答</a><a href="/story-messages">相册弹幕管理</a>'), 200, {'Content-Type':'text/html; charset=utf-8'});
   },
 };
