@@ -67,7 +67,8 @@ function scheduleNextPhoto() {
     const end = animation.effect.getComputedTiming().endTime;
     return end - (animation.currentTime ?? 0);
   }));
-  playbackTimer = setTimeout(() => scrollPhoto(1), remaining + 3000);
+  const reactionsRemaining = window.storyReactionPlaybackRemaining?.() ?? 0;
+  playbackTimer = setTimeout(() => scrollPhoto(1), Math.max(remaining + 3000, reactionsRemaining));
 }
 
 function animateStory(slide) {
